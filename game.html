@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZAP CATCHER</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #0b0f19;
+            color: #f3f4f6;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 800px;
+            max-height: 600px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.4);
+            border-radius: 12px;
+            overflow: hidden;
+            background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%);
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Audio context setup
+        let audioCtx = null;
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSound(type) {
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                const now = audioCtx.currentTime;
+
+                if (type === 'catch') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.exponentialRampToValueAtTime(800, now + 0.15);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'hit') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.exponentialRampToValueAtTime(50, now + 0.25);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'win') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.setValueAtTime(554.37, now + 0.1);
+                    osc.frequency.setValueAtTime(659.25, now + 0.2);
+                    osc.frequency.setValueAtTime(880, now + 0.3);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.5);
+                    osc.start(now);
+                    osc.stop(now + 0.5);
+                } else if (type === 'lose') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(200, now);
+                    osc.frequency.exponentialRampToValueAtTime(60, now + 0.4);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                }
+            } catch (e) {
+                // Ignore audio errors on autoplay restrictions before interaction
+            }
+        }
+
+        // Game state
+        const GAME_DURATION = 60; // seconds
+        let state = 'TITLE'; // 'TITLE', 'PLAY', 'WIN', 'LOSE'
+        let score = 0;
+        let bestScore = parseInt(localStorage.getItem('zap_catcher_best') || '0', 10);
+        let lives = 3;
+        let timeLeft = GAME_DURATION;
+        let gameTimer = 0;
+        let spawnTimer = 0;
+
+        // Player basket
+        let basket = {
+            x: 400,
+            y: 520,
+            width: 100,
+            height: 30,
+            speed: 10,
+            dx: 0
+        };
+
+        // Entities: items & clouds
+        let entities = [];
+
+        // Input tracking
+        const keys = {};
+        let mouseX = 400;
+        let isMouseDown = false;
+
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (e.code === 'Space' || e.code === 'Enter') {
+                if (state === 'TITLE' || state === 'WIN' || state === 'LOSE') {
+                    startGame();
+                }
+                e.preventDefault();
+            }
+        });
+
+        window.addEventListener('keyup', e => {
+            keys[e.code] = false;
+        });
+
+        canvas.addEventListener('mousemove', e => {
+            const rect = canvas.getBoundingClientRect();
+            mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
+        });
+
+        canvas.addEventListener('mousedown', e => {
+            isMouseDown = true;
+            initAudio();
+            if (state === 'TITLE' || state === 'WIN' || state === 'LOSE') {
+                startGame();
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            isMouseDown = false;
+        });
+
+        canvas.addEventListener('touchmove', e => {
+            const rect = canvas.getBoundingClientRect();
+            if (e.touches.length > 0) {
+                mouseX = (e.touches[0].clientX - rect.left) * (canvas.width / rect.width);
+            }
+            e.preventDefault();
+        }, { passive: false });
+
+        canvas.addEventListener('touchstart', e => {
+            initAudio();
+            if (state === 'TITLE' || state === 'WIN' || state === 'LOSE') {
+                startGame();
+            }
+            const rect = canvas.getBoundingClientRect();
+            if (e.touches.length > 0) {
+                mouseX = (e.touches[0].clientX - rect.left) * (canvas.width / rect.width);
+            }
+            e.preventDefault();
+        }, { passive: false });
+
+        // PRNG for deterministic screenshots
+        let random = Math.random;
+        function setSeed(s) {
+            let seed = s | 0;
+            random = function() {
+                seed = (seed + 0x6D2B79F5) | 0;
+                let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        function startGame() {
+            state = 'PLAY';
+            score = 0;
+            lives = 3;
+            timeLeft = GAME_DURATION;
+            gameTimer = performance.now();
+            spawnTimer = 0;
+            entities = [];
+            basket.x = canvas.width / 2 - basket.width / 2;
+        }
+
+        // Handle URL parameters for screenshot testing (?shot=title|play|win&seed=7)
+        const urlParams = new URLSearchParams(window.location.search);
+        const shotParam = urlParams.get('shot');
+        const seedParam = urlParams.get('seed');
+        if (seedParam) {
+            setSeed(parseInt(seedParam, 10));
+        }
+
+        if (shotParam) {
+            if (shotParam === 'title') {
+                state = 'TITLE';
+            } else if (shotParam === 'play') {
+                state = 'PLAY';
+                score = 42;
+                lives = 2;
+                timeLeft = 35;
+                // Seed some entities
+                entities = [
+                    { type: 'bolt', x: 200, y: 150, width: 24, height: 40, speed: 3 },
+                    { type: 'cloud', x: 500, y: 220, width: 70, height: 45, speed: 2.2 },
+                    { type: 'bolt', x: 650, y: 300, width: 24, height: 40, speed: 3.5 }
+                ];
+                basket.x = 420;
+            } else if (shotParam === 'win') {
+                state = 'WIN';
+                score = 120;
+                if (score > bestScore) bestScore = score;
+            } else if (shotParam === 'lose') {
+                state = 'LOSE';
+                score = 15;
+            }
+        }
+
+        let lastTime = performance.now();
+
+        function update(currentTime) {
+            const dt = (currentTime - lastTime) / 1000;
+            lastTime = currentTime;
+
+            if (state === 'PLAY') {
+                // Timer
+                const elapsed = (currentTime - gameTimer) / 1000;
+                timeLeft = Math.max(0, GAME_DURATION - elapsed);
+                if (timeLeft <= 0) {
+                    state = 'WIN';
+                    playSound('win');
+                    if (score > bestScore) {
+                        bestScore = score;
+                        localStorage.setItem('zap_catcher_best', bestScore);
+                    }
+                }
+
+                // Player movement (Keyboard)
+                if (keys['ArrowLeft'] || keys['KeyA']) {
+                    basket.x -= basket.speed;
+                }
+                if (keys['ArrowRight'] || keys['KeyD']) {
+                    basket.x += basket.speed;
+                }
+
+                // Player movement (Mouse/Touch follow)
+                // Smooth follow mouseX
+                const targetX = mouseX - basket.width / 2;
+                basket.x += (targetX - basket.x) * 0.2;
+
+                // Clamp basket position
+                basket.x = Math.max(0, Math.min(canvas.width - basket.width, basket.x));
+
+                // Spawn entities
+                spawnTimer += dt;
+                if (spawnTimer > 0.6) {
+                    spawnTimer = 0;
+                    const isCloud = random() < 0.35;
+                    entities.push({
+                        type: isCloud ? 'cloud' : 'bolt',
+                        x: random() * (canvas.width - 50),
+                        y: -50,
+                        width: isCloud ? 75 : 26,
+                        height: isCloud ? 50 : 42,
+                        speed: (isCloud ? 2.2 : 3.2) + random() * 2
+                    });
+                }
+
+                // Update entities
+                for (let i = entities.length - 1; i >= 0; i--) {
+                    let ent = entities[i];
+                    ent.y += ent.speed;
+
+                    // Collision detection with basket
+                    if (
+                        ent.x < basket.x + basket.width &&
+                        ent.x + ent.width > basket.x &&
+                        ent.y < basket.y + basket.height &&
+                        ent.y + ent.height > basket.y
+                    ) {
+                        if (ent.type === 'bolt') {
+                            score += 10;
+                            playSound('catch');
+                        } else {
+                            lives--;
+                            playSound('hit');
+                            if (lives <= 0) {
+                                state = 'LOSE';
+                                playSound('lose');
+                                if (score > bestScore) {
+                                    bestScore = score;
+                                    localStorage.setItem('zap_catcher_best', bestScore);
+                                }
+                            }
+                        }
+                        entities.splice(i, 1);
+                        continue;
+                    }
+
+                    // Remove out of bounds
+                    if (ent.y > canvas.height + 60) {
+                        entities.splice(i, 1);
+                    }
+                }
+            }
+        }
+
+        function drawBackground() {
+            // Gradient sky
+            const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            grad.addColorStop(0, '#1e1b4b');
+            grad.addColorStop(0.5, '#312e81');
+            grad.addColorStop(1, '#0f172a');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Subtle background stars/sparks
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+            for (let i = 0; i < 30; i++) {
+                const px = (i * 137.5) % canvas.width;
+                const py = (i * 93.3) % (canvas.height * 0.7);
+                ctx.fillRect(px, py, 2, 2);
+            }
+        }
+
+        function drawLightningMascot(x, y, scale = 1) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+
+            // Glow
+            ctx.shadowColor = '#facc15';
+            ctx.shadowBlur = 15;
+
+            // Lightning Bolt Mascot Body
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.moveTo(15, 0);
+            ctx.lineTo(0, 35);
+            ctx.lineTo(18, 35);
+            ctx.lineTo(10, 65);
+            ctx.lineTo(35, 28);
+            ctx.lineTo(18, 28);
+            ctx.closePath();
+            ctx.fill();
+
+            // Cute Face
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#1e1b4b';
+            ctx.beginPath();
+            ctx.arc(16, 26, 3, 0, Math.PI * 2);
+            ctx.arc(24, 26, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Smile
+            ctx.strokeStyle = '#1e1b4b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(20, 27, 4, 0, Math.PI);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawCloud(x, y, w, h) {
+            ctx.save();
+            ctx.fillStyle = '#334155';
+            ctx.shadowColor = '#0f172a';
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(x + w * 0.3, y + h * 0.6, h * 0.4, Math.PI * 0.5, Math.PI * 1.5);
+            ctx.arc(x + w * 0.6, y + h * 0.4, h * 0.5, Math.PI * 1.0, Math.PI * 2.0);
+            ctx.arc(x + w * 0.8, y + h * 0.7, h * 0.35, Math.PI * 0.2, Math.PI * 1.2);
+            ctx.closePath();
+            ctx.fill();
+
+            // Angry storm eyes
+            ctx.fillStyle = '#f87171';
+            ctx.fillRect(x + w * 0.35, y + h * 0.45, 6, 4);
+            ctx.fillRect(x + w * 0.60, y + h * 0.45, 6, 4);
+
+            ctx.restore();
+        }
+
+        function drawBolt(x, y, w, h) {
+            ctx.save();
+            ctx.shadowColor = '#fef08a';
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.moveTo(x + w * 0.5, y);
+            ctx.lineTo(x, y + h * 0.45);
+            ctx.lineTo(x + w * 0.55, y + h * 0.45);
+            ctx.lineTo(x + w * 0.3, y + h);
+            ctx.lineTo(x + w, y + h * 0.38);
+            ctx.lineTo(x + w * 0.5, y + h * 0.38);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawBasket(b) {
+            ctx.save();
+            ctx.shadowColor = '#38bdf8';
+            ctx.shadowBlur = 10;
+            // Basket rim/body
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.roundRect(b.x, b.y, b.width, b.height, [6, 6, 12, 12]);
+            ctx.fill();
+
+            // Inner weave pattern lines
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(b.x + 10, b.y);
+            ctx.lineTo(b.x + 15, b.y + b.height);
+            ctx.moveTo(b.x + 35, b.y);
+            ctx.lineTo(b.x + 40, b.y + b.height);
+            ctx.moveTo(b.x + 60, b.y);
+            ctx.lineTo(b.x + 65, b.y + b.height);
+            ctx.moveTo(b.x + 85, b.y);
+            ctx.lineTo(b.x + 90, b.y + b.height);
+            ctx.stroke();
+
+            ctx.restore();
+
+            // Draw little mascot inside basket or above it
+            drawLightningMascot(b.x + b.width / 2 - 18, b.y - 25, 0.8);
+        }
+
+        function drawHUD() {
+            ctx.save();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+            ctx.fillRect(0, 0, canvas.width, 60);
+
+            ctx.font = 'bold 22px system-ui, sans-serif';
+            ctx.fillStyle = '#f8fafc';
+
+            // Score
+            ctx.fillText(`SCORE: ${score}`, 30, 38);
+
+            // Time
+            ctx.fillStyle = timeLeft < 10 ? '#f87171' : '#facc15';
+            ctx.fillText(`TIME: ${Math.ceil(timeLeft)}s`, canvas.width / 2 - 50, 38);
+
+            // Lives
+            ctx.fillStyle = '#f43f5e';
+            let livesStr = '❤️ '.repeat(Math.max(0, lives));
+            ctx.textAlign = 'right';
+            ctx.fillText(`LIVES: ${livesStr}`, canvas.width - 30, 38);
+
+            ctx.restore();
+        }
+
+        function draw() {
+            drawBackground();
+
+            if (state === 'TITLE') {
+                // Title Screen
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#facc15';
+                ctx.font = 'bold 56px system-ui, sans-serif';
+                ctx.shadowColor = '#facc15';
+                ctx.shadowBlur = 25;
+                ctx.fillText('ZAP CATCHER', canvas.width / 2, 180);
+
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '20px system-ui, sans-serif';
+                ctx.fillText('Catch yellow lightning bolts. Avoid dark storm clouds!', canvas.width / 2, 240);
+                ctx.fillText(`Best Score: ${bestScore}`, canvas.width / 2, 280);
+
+                drawLightningMascot(canvas.width / 2 - 20, 330, 1.8);
+
+                // Pulsing prompt
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = 'bold 24px system-ui, sans-serif';
+                ctx.fillText('Click or Press Space to Play', canvas.width / 2, 470);
+
+            } else if (state === 'PLAY') {
+                // Draw entities
+                for (let ent of entities) {
+                    if (ent.type === 'bolt') {
+                        drawBolt(ent.x, ent.y, ent.width, ent.height);
+                    } else {
+                        drawCloud(ent.x, ent.y, ent.width, ent.height);
+                    }
+                }
+
+                // Draw basket & mascot
+                drawBasket(basket);
+
+                // Draw HUD
+                drawHUD();
+
+            } else if (state === 'WIN' || state === 'LOSE') {
+                ctx.textAlign = 'center';
+                ctx.fillStyle = state === 'WIN' ? '#4ade80' : '#f87171';
+                ctx.font = 'bold 48px system-ui, sans-serif';
+                ctx.shadowColor = ctx.fillStyle;
+                ctx.shadowBlur = 20;
+                ctx.fillText(state === 'WIN' ? 'TIME UP! YOU WIN!' : 'GAME OVER', canvas.width / 2, 180);
+
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#f8fafc';
+                ctx.font = '28px system-ui, sans-serif';
+                ctx.fillText(`Final Score: ${score}`, canvas.width / 2, 260);
+                ctx.fillText(`Best Score: ${bestScore}`, canvas.width / 2, 310);
+
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = 'bold 24px system-ui, sans-serif';
+                ctx.fillText('Click or Press Space to Restart', canvas.width / 2, 450);
+            }
+        }
+
+        function loop(currentTime) {
+            update(currentTime);
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // Initialize and start loop
+        requestAnimationFrame((time) => {
+            lastTime = time;
+            requestAnimationFrame(loop);
+        });
+
+        // Signal shot readiness for automated headless capture
+        window.__shotReady = true;
+    </script>
+</body>
+</html>
