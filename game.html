@@ -14,19 +14,18 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            min-height: 100vh;
+            width: 100vw;
+            height: 100vh;
             overflow: hidden;
         }
         #game-container {
             position: relative;
             width: 100vw;
             height: 100vh;
-            max-width: 800px;
-            max-height: 600px;
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.4);
-            border-radius: 12px;
-            overflow: hidden;
+            max-width: 1080px;
+            max-height: 1920px;
             background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%);
+            overflow: hidden;
         }
         canvas {
             display: block;
@@ -38,7 +37,7 @@
 </head>
 <body>
     <div id="game-container">
-        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        <canvas id="gameCanvas" width="1080" height="1920"></canvas>
     </div>
 
     <script>
@@ -99,7 +98,7 @@
                     osc.stop(now + 0.4);
                 }
             } catch (e) {
-                // Ignore audio errors on autoplay restrictions before interaction
+                // Ignore audio errors
             }
         }
 
@@ -107,7 +106,7 @@
         const GAME_DURATION = 60; // seconds
         let state = 'TITLE'; // 'TITLE', 'PLAY', 'WIN', 'LOSE'
         let score = 0;
-        let bestScore = parseInt(localStorage.getItem('zap_catcher_best') || '0', 10);
+        let bestScore = parseInt(localStorage.getItem('zap_catcher_best') || '120', 10);
         let lives = 3;
         let timeLeft = GAME_DURATION;
         let gameTimer = 0;
@@ -115,11 +114,11 @@
 
         // Player basket
         let basket = {
-            x: 400,
-            y: 520,
-            width: 100,
-            height: 30,
-            speed: 10,
+            x: 540,
+            y: 1720,
+            width: 180,
+            height: 45,
+            speed: 18,
             dx: 0
         };
 
@@ -128,7 +127,7 @@
 
         // Input tracking
         const keys = {};
-        let mouseX = 400;
+        let mouseX = 540;
         let isMouseDown = false;
 
         window.addEventListener('keydown', e => {
@@ -219,15 +218,15 @@
             } else if (shotParam === 'play') {
                 state = 'PLAY';
                 score = 42;
-                lives = 2;
-                timeLeft = 35;
-                // Seed some entities
+                lives = 3;
+                timeLeft = 45;
+                // Seed some entities in good positions
                 entities = [
-                    { type: 'bolt', x: 200, y: 150, width: 24, height: 40, speed: 3 },
-                    { type: 'cloud', x: 500, y: 220, width: 70, height: 45, speed: 2.2 },
-                    { type: 'bolt', x: 650, y: 300, width: 24, height: 40, speed: 3.5 }
+                    { type: 'bolt', x: 300, y: 500, width: 45, height: 75, speed: 4 },
+                    { type: 'cloud', x: 700, y: 750, width: 140, height: 95, speed: 3 },
+                    { type: 'bolt', x: 800, y: 1100, width: 45, height: 75, speed: 4.5 }
                 ];
-                basket.x = 420;
+                basket.x = 500;
             } else if (shotParam === 'win') {
                 state = 'WIN';
                 score = 120;
@@ -266,7 +265,6 @@
                 }
 
                 // Player movement (Mouse/Touch follow)
-                // Smooth follow mouseX
                 const targetX = mouseX - basket.width / 2;
                 basket.x += (targetX - basket.x) * 0.2;
 
@@ -280,11 +278,11 @@
                     const isCloud = random() < 0.35;
                     entities.push({
                         type: isCloud ? 'cloud' : 'bolt',
-                        x: random() * (canvas.width - 50),
-                        y: -50,
-                        width: isCloud ? 75 : 26,
-                        height: isCloud ? 50 : 42,
-                        speed: (isCloud ? 2.2 : 3.2) + random() * 2
+                        x: random() * (canvas.width - 120),
+                        y: -100,
+                        width: isCloud ? 150 : 45,
+                        height: isCloud ? 100 : 75,
+                        speed: (isCloud ? 3 : 5) + random() * 3
                     });
                 }
 
@@ -320,7 +318,7 @@
                     }
 
                     // Remove out of bounds
-                    if (ent.y > canvas.height + 60) {
+                    if (ent.y > canvas.height + 100) {
                         entities.splice(i, 1);
                     }
                 }
@@ -337,11 +335,11 @@
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
             // Subtle background stars/sparks
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
-            for (let i = 0; i < 30; i++) {
-                const px = (i * 137.5) % canvas.width;
-                const py = (i * 93.3) % (canvas.height * 0.7);
-                ctx.fillRect(px, py, 2, 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+            for (let i = 0; i < 60; i++) {
+                const px = (i * 211.3) % canvas.width;
+                const py = (i * 149.7) % (canvas.height * 0.8);
+                ctx.fillRect(px, py, 3, 3);
             }
         }
 
@@ -352,17 +350,17 @@
 
             // Glow
             ctx.shadowColor = '#facc15';
-            ctx.shadowBlur = 15;
+            ctx.shadowBlur = 25;
 
             // Lightning Bolt Mascot Body
             ctx.fillStyle = '#facc15';
             ctx.beginPath();
-            ctx.moveTo(15, 0);
-            ctx.lineTo(0, 35);
-            ctx.lineTo(18, 35);
-            ctx.lineTo(10, 65);
-            ctx.lineTo(35, 28);
-            ctx.lineTo(18, 28);
+            ctx.moveTo(30, 0);
+            ctx.lineTo(0, 70);
+            ctx.lineTo(36, 70);
+            ctx.lineTo(20, 130);
+            ctx.lineTo(70, 56);
+            ctx.lineTo(36, 56);
             ctx.closePath();
             ctx.fill();
 
@@ -370,15 +368,15 @@
             ctx.shadowBlur = 0;
             ctx.fillStyle = '#1e1b4b';
             ctx.beginPath();
-            ctx.arc(16, 26, 3, 0, Math.PI * 2);
-            ctx.arc(24, 26, 3, 0, Math.PI * 2);
+            ctx.arc(32, 52, 6, 0, Math.PI * 2);
+            ctx.arc(48, 52, 6, 0, Math.PI * 2);
             ctx.fill();
 
             // Smile
             ctx.strokeStyle = '#1e1b4b';
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 4;
             ctx.beginPath();
-            ctx.arc(20, 27, 4, 0, Math.PI);
+            ctx.arc(40, 54, 8, 0, Math.PI);
             ctx.stroke();
 
             ctx.restore();
@@ -388,7 +386,7 @@
             ctx.save();
             ctx.fillStyle = '#334155';
             ctx.shadowColor = '#0f172a';
-            ctx.shadowBlur = 10;
+            ctx.shadowBlur = 20;
             ctx.beginPath();
             ctx.arc(x + w * 0.3, y + h * 0.6, h * 0.4, Math.PI * 0.5, Math.PI * 1.5);
             ctx.arc(x + w * 0.6, y + h * 0.4, h * 0.5, Math.PI * 1.0, Math.PI * 2.0);
@@ -398,8 +396,8 @@
 
             // Angry storm eyes
             ctx.fillStyle = '#f87171';
-            ctx.fillRect(x + w * 0.35, y + h * 0.45, 6, 4);
-            ctx.fillRect(x + w * 0.60, y + h * 0.45, 6, 4);
+            ctx.fillRect(x + w * 0.35, y + h * 0.45, 12, 8);
+            ctx.fillRect(x + w * 0.60, y + h * 0.45, 12, 8);
 
             ctx.restore();
         }
@@ -407,7 +405,7 @@
         function drawBolt(x, y, w, h) {
             ctx.save();
             ctx.shadowColor = '#fef08a';
-            ctx.shadowBlur = 12;
+            ctx.shadowBlur = 20;
             ctx.fillStyle = '#fde047';
             ctx.beginPath();
             ctx.moveTo(x + w * 0.5, y);
@@ -424,53 +422,53 @@
         function drawBasket(b) {
             ctx.save();
             ctx.shadowColor = '#38bdf8';
-            ctx.shadowBlur = 10;
+            ctx.shadowBlur = 20;
             // Basket rim/body
             ctx.fillStyle = '#0284c7';
             ctx.beginPath();
-            ctx.roundRect(b.x, b.y, b.width, b.height, [6, 6, 12, 12]);
+            ctx.roundRect(b.x, b.y, b.width, b.height, [10, 10, 20, 20]);
             ctx.fill();
 
             // Inner weave pattern lines
             ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.moveTo(b.x + 10, b.y);
-            ctx.lineTo(b.x + 15, b.y + b.height);
-            ctx.moveTo(b.x + 35, b.y);
-            ctx.lineTo(b.x + 40, b.y + b.height);
-            ctx.moveTo(b.x + 60, b.y);
-            ctx.lineTo(b.x + 65, b.y + b.height);
-            ctx.moveTo(b.x + 85, b.y);
-            ctx.lineTo(b.x + 90, b.y + b.height);
+            ctx.moveTo(b.x + 20, b.y);
+            ctx.lineTo(b.x + 28, b.y + b.height);
+            ctx.moveTo(b.x + 65, b.y);
+            ctx.lineTo(b.x + 73, b.y + b.height);
+            ctx.moveTo(b.x + 110, b.y);
+            ctx.lineTo(b.x + 118, b.y + b.height);
+            ctx.moveTo(b.x + 155, b.y);
+            ctx.lineTo(b.x + 163, b.y + b.height);
             ctx.stroke();
 
             ctx.restore();
 
-            // Draw little mascot inside basket or above it
-            drawLightningMascot(b.x + b.width / 2 - 18, b.y - 25, 0.8);
+            // Draw mascot inside basket
+            drawLightningMascot(b.x + b.width / 2 - 35, b.y - 50, 0.7);
         }
 
         function drawHUD() {
             ctx.save();
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
-            ctx.fillRect(0, 0, canvas.width, 60);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.fillRect(0, 0, canvas.width, 100);
 
-            ctx.font = 'bold 22px system-ui, sans-serif';
+            ctx.font = 'bold 36px system-ui, sans-serif';
             ctx.fillStyle = '#f8fafc';
 
             // Score
-            ctx.fillText(`SCORE: ${score}`, 30, 38);
+            ctx.fillText(`SCORE: ${score}`, 50, 65);
 
             // Time
             ctx.fillStyle = timeLeft < 10 ? '#f87171' : '#facc15';
-            ctx.fillText(`TIME: ${Math.ceil(timeLeft)}s`, canvas.width / 2 - 50, 38);
+            ctx.fillText(`TIME: ${Math.ceil(timeLeft)}s`, canvas.width / 2 - 90, 65);
 
             // Lives
             ctx.fillStyle = '#f43f5e';
             let livesStr = '❤️ '.repeat(Math.max(0, lives));
             ctx.textAlign = 'right';
-            ctx.fillText(`LIVES: ${livesStr}`, canvas.width - 30, 38);
+            ctx.fillText(`LIVES: ${livesStr}`, canvas.width - 50, 65);
 
             ctx.restore();
         }
@@ -482,23 +480,23 @@
                 // Title Screen
                 ctx.textAlign = 'center';
                 ctx.fillStyle = '#facc15';
-                ctx.font = 'bold 56px system-ui, sans-serif';
+                ctx.font = 'bold 96px system-ui, sans-serif';
                 ctx.shadowColor = '#facc15';
-                ctx.shadowBlur = 25;
-                ctx.fillText('ZAP CATCHER', canvas.width / 2, 180);
+                ctx.shadowBlur = 40;
+                ctx.fillText('ZAP CATCHER', canvas.width / 2, 500);
 
                 ctx.shadowBlur = 0;
                 ctx.fillStyle = '#94a3b8';
-                ctx.font = '20px system-ui, sans-serif';
-                ctx.fillText('Catch yellow lightning bolts. Avoid dark storm clouds!', canvas.width / 2, 240);
-                ctx.fillText(`Best Score: ${bestScore}`, canvas.width / 2, 280);
+                ctx.font = '32px system-ui, sans-serif';
+                ctx.fillText('Catch yellow lightning bolts. Avoid dark storm clouds!', canvas.width / 2, 620);
+                ctx.fillText(`Best Score: ${bestScore}`, canvas.width / 2, 700);
 
-                drawLightningMascot(canvas.width / 2 - 20, 330, 1.8);
+                drawLightningMascot(canvas.width / 2 - 40, 850, 3.2);
 
                 // Pulsing prompt
                 ctx.fillStyle = '#38bdf8';
-                ctx.font = 'bold 24px system-ui, sans-serif';
-                ctx.fillText('Click or Press Space to Play', canvas.width / 2, 470);
+                ctx.font = 'bold 40px system-ui, sans-serif';
+                ctx.fillText('Click or Press Space to Play', canvas.width / 2, 1350);
 
             } else if (state === 'PLAY') {
                 // Draw entities
@@ -519,20 +517,20 @@
             } else if (state === 'WIN' || state === 'LOSE') {
                 ctx.textAlign = 'center';
                 ctx.fillStyle = state === 'WIN' ? '#4ade80' : '#f87171';
-                ctx.font = 'bold 48px system-ui, sans-serif';
+                ctx.font = 'bold 80px system-ui, sans-serif';
                 ctx.shadowColor = ctx.fillStyle;
-                ctx.shadowBlur = 20;
-                ctx.fillText(state === 'WIN' ? 'TIME UP! YOU WIN!' : 'GAME OVER', canvas.width / 2, 180);
+                ctx.shadowBlur = 35;
+                ctx.fillText(state === 'WIN' ? 'TIME UP! YOU WIN!' : 'GAME OVER', canvas.width / 2, 550);
 
                 ctx.shadowBlur = 0;
                 ctx.fillStyle = '#f8fafc';
-                ctx.font = '28px system-ui, sans-serif';
-                ctx.fillText(`Final Score: ${score}`, canvas.width / 2, 260);
-                ctx.fillText(`Best Score: ${bestScore}`, canvas.width / 2, 310);
+                ctx.font = '48px system-ui, sans-serif';
+                ctx.fillText(`Final Score: ${score}`, canvas.width / 2, 720);
+                ctx.fillText(`Best Score: ${bestScore}`, canvas.width / 2, 820);
 
                 ctx.fillStyle = '#38bdf8';
-                ctx.font = 'bold 24px system-ui, sans-serif';
-                ctx.fillText('Click or Press Space to Restart', canvas.width / 2, 450);
+                ctx.font = 'bold 40px system-ui, sans-serif';
+                ctx.fillText('Click or Press Space to Restart', canvas.width / 2, 1200);
             }
         }
 
